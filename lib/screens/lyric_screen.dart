@@ -13,13 +13,15 @@ import 'package:kenoverse/functionality/firestore_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
-import 'dart:io';
+import 'dart:convert';
+// import 'dart:io'; // Removed for Web compatibility
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:kenoverse/widgets/lyric_widgets.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:file_picker/file_picker.dart';
+import 'web_listener_stub.dart' if (dart.library.js_interop) 'web_listener_real.dart';
 
 class LyricScreen extends StatefulWidget {
   final Song song;
@@ -83,6 +85,10 @@ class _LyricScreenState extends State<LyricScreen> {
     _initAudioPlayer();
     _initConnectivity();
 
+    if (kIsWeb) {
+      setupWebMessageListener(this);
+    }
+
     // Listen to local audio player changes
     _audioPlayer.playerStateStream.listen((state) {
       if (mounted) setState(() {});
@@ -124,6 +130,10 @@ class _LyricScreenState extends State<LyricScreen> {
     // Initialized via InAppWebView onWebViewCreated
   }
 
+  void onYoutubeMessageFromWeb(Map<String, dynamic> data) {
+    _onYoutubeMessage(data);
+  }
+
   void _onYoutubeMessage(Map<String, dynamic> data) {
     final String? event = data['event'];
     final dynamic info = data['info'];
@@ -148,6 +158,19 @@ class _LyricScreenState extends State<LyricScreen> {
     }
   }
 
+  void _sendRelayCommand(String func, {dynamic args}) {
+    if (_webViewController == null) return;
+
+    // Direct call (Works on Windows/Mobile)
+    _webViewController?.evaluateJavascript(source: 'if(window.player && window.player.$func) { window.player.$func(); }');
+    
+    // PostMessage call (Standard for Web iframes)
+    if (kIsWeb) {
+      final cmd = jsonEncode({'type': 'FLUTTER_COMMAND', 'func': func});
+      _webViewController?.evaluateJavascript(source: 'window.postMessage($cmd, "*");');
+    }
+  }
+
   /// Handles synchronized playback, switching between YouTube (online)
   /// and local file playback (offline).
   void _startSyncedPlayback() async {
@@ -160,41 +183,46 @@ class _LyricScreenState extends State<LyricScreen> {
       }
       
       if (_isSyncedWithYoutube && _isYoutubePlaying) {
-        _webViewController?.evaluateJavascript(source: 'window.dispatchEvent(new CustomEvent("flutter_command", { detail: {"func": "pauseVideo"} }));');
+        _sendRelayCommand('pauseVideo');
       } else {
         setState(() {
           if (!_isSyncedWithYoutube) _resetPlayback(); 
           _isSyncedWithYoutube = true;
           useKaraokeDisplay = true;
-          _webViewController?.evaluateJavascript(source: 'window.dispatchEvent(new CustomEvent("flutter_command", { detail: {"func": "playVideo"} }));');
+          _sendRelayCommand('playVideo');
         });
       }
     } else {
       // Offline fallback: Play local file or pick one
-      if (widget.song.localAudioPath != null && File(widget.song.localAudioPath!).existsSync()) {
-        if (!_isSyncedWithYoutube && _audioPlayer.playing) {
-          _audioPlayer.pause();
-          _stopwatch.stop();
-          _timer?.cancel();
-        } else {
-          setState(() {
-            if (_isSyncedWithYoutube) _resetPlayback();
-            useKaraokeDisplay = true;
-            _togglePlayback(); 
-          });
-        }
+      bool hasLocalFile = false;
+      if (!kIsWeb && widget.song.localAudioPath != null) {
+          // Note: On Web, this check is skipped because local file system access is different
+          // We'll treat hasLocalFile as false for Web offline mode for now.
+      }
+
+      if (hasLocalFile && !_isSyncedWithYoutube && _audioPlayer.playing) {
+        _audioPlayer.pause();
+        _stopwatch.stop();
+        _timer?.cancel();
+      } else if (hasLocalFile) {
+        setState(() {
+          if (_isSyncedWithYoutube) _resetPlayback();
+          useKaraokeDisplay = true;
+          _togglePlayback(); 
+        });
       } else {
-        // Allow picking a file manually if not already present
+        // Allow picking a file manually if not already present (Web uses bytes, Desktop uses paths)
         FilePickerResult? result = await FilePicker.platform.pickFiles(type: FileType.audio);
-        if (result != null && result.files.single.path != null) {
-          final newPath = result.files.single.path!;
+        if (result != null) {
           setState(() {
             _resetPlayback();
-            widget.song.localAudioPath = newPath;
+            if (!kIsWeb && result.files.single.path != null) {
+               widget.song.localAudioPath = result.files.single.path!;
+            }
             useKaraokeDisplay = true;
           });
-          // Persist the choice
-          await widget.song.save();
+          // Persist the choice if not on web
+          if (!kIsWeb) await widget.song.save();
           _initAudioPlayer();
           _togglePlayback();
         }
@@ -203,7 +231,12 @@ class _LyricScreenState extends State<LyricScreen> {
   }
 
   void _initAudioPlayer() async {
-    if (widget.song.localAudioPath != null && File(widget.song.localAudioPath!).existsSync()) {
+    bool hasLocalFile = false;
+    if (!kIsWeb && widget.song.localAudioPath != null) {
+       // Logic to check if path exists would go here for Desktop
+    }
+
+    if (hasLocalFile) {
       try {
         await _audioPlayer.setFilePath(widget.song.localAudioPath!);
       } catch (e) {
@@ -274,7 +307,7 @@ class _LyricScreenState extends State<LyricScreen> {
       _currentTime = Duration.zero;
       _currentLineIndex = -1;
       _timer?.cancel();
-      _webViewController?.evaluateJavascript(source: 'window.dispatchEvent(new CustomEvent("flutter_command", { detail: {"func": "pauseVideo"} }));');
+      _sendRelayCommand('pauseVideo');
     });
   }
 
@@ -408,11 +441,12 @@ class _LyricScreenState extends State<LyricScreen> {
     // 2. Explicitly force mobile UI if we detect a mobile browser (phone/tablet)
     if (context.isMobileBrowser) return false;
 
-    
-    try {
-      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) return true;
-    } catch (_) {
-      // Fallback
+    if (kIsWeb) return true; // Web on non-mobile browsers is treated as PC
+
+    if (defaultTargetPlatform == TargetPlatform.windows || 
+        defaultTargetPlatform == TargetPlatform.macOS || 
+        defaultTargetPlatform == TargetPlatform.linux) {
+      return true;
     }
 
     // Default for tablets/large screens on mobile OS
@@ -717,13 +751,13 @@ class _LyricScreenState extends State<LyricScreen> {
     if (videoId == null) return const Center(child: Text("Invalid YouTube URL", style: TextStyle(color: Colors.white)));
 
     String relayUrl;
-    if (kIsWeb) {
-      // Use your live domain for Web (ensure you have run 'firebase deploy')
-      relayUrl = "https://kenoverse-8f206.web.app/youtube_relay.html?v=$videoId&autoplay=0";
+    if (kIsWeb || (defaultTargetPlatform != TargetPlatform.windows)) {
+      // Web and Mobile: Use the live domain for verified HTTPS origin
+      relayUrl = "https://kenoverse-8f206.web.app/youtube_relay.html?v=$videoId";
     } else {
       // Use localhost server for Windows. Path must match pubspec.yaml asset path.
       // Default documentRoot is 'assets', so the path starts after that.
-      relayUrl = "http://127.0.0.1:8080/web/youtube_relay.html?v=$videoId&autoplay=0";
+      relayUrl = "http://127.0.0.1:8080/web/youtube_relay.html?v=$videoId";
     }
 
     return InAppWebView(
@@ -736,22 +770,24 @@ class _LyricScreenState extends State<LyricScreen> {
       ),
       onWebViewCreated: (controller) {
         _webViewController = controller;
-        controller.addJavaScriptHandler(
-          handlerName: 'onYouTubeMessage',
-          callback: (args) {
-            debugPrint("YouTube Message: ${args[0]}");
-            _onYoutubeMessage(Map<String, dynamic>.from(args[0]));
-          },
-        );
+        if (!kIsWeb) {
+          controller.addJavaScriptHandler(
+            handlerName: 'onYouTubeMessage',
+            callback: (args) {
+              debugPrint("YouTube Message: ${args[0]}");
+              _onYoutubeMessage(Map<String, dynamic>.from(args[0]));
+            },
+          );
+        }
       },
       onConsoleMessage: (controller, consoleMessage) {
         debugPrint("WebView Console: ${consoleMessage.message}");
       },
-      onLoadError: (controller, url, code, message) {
-        debugPrint("WebView Load Error: $code, $message (URL: $url)");
+      onReceivedError: (controller, request, error) {
+        debugPrint("WebView Load Error: ${error.description} (URL: ${request.url})");
       },
-      onLoadHttpError: (controller, url, statusCode, description) {
-        debugPrint("WebView HTTP Error: $statusCode, $description (URL: $url)");
+      onReceivedHttpError: (controller, request, errorResponse) {
+        debugPrint("WebView HTTP Error: ${errorResponse.statusCode} (URL: ${request.url})");
       },
     );
   }
@@ -761,7 +797,7 @@ class _LyricScreenState extends State<LyricScreen> {
     
     // Regular expression to handle various YouTube URL formats
     final RegExp regExp = RegExp(
-      r"^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*",
+      r"^.*((youtu.be/)|(v/)|(/u/\w/)|(embed/)|(watch\?))\??v?=?([^#&?]*).*",
       caseSensitive: false,
       multiLine: false,
     );

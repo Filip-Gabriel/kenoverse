@@ -1,7 +1,7 @@
 // The shell widget that manages top-level navigation.
 // Switches between Home, Playlists, Gallery, and Upload screens.
 // Adapts its layout for mobile (BottomNavigationBar) and desktop (NavigationRail).
-import 'dart:io';
+// import 'dart:io'; // Removed for Web compatibility
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kenoverse/functionality/theme/app_constants.dart';
@@ -41,11 +41,9 @@ class _MainScreenState extends State<MainScreen> {
     // 3. On Web or Desktop platforms, if screen is wide enough, show PC UI
     if (kIsWeb) return true;
     
-    try {
-      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) return true;
-    } catch (_) {
-      // Fallback
-    }
+    if (defaultTargetPlatform == TargetPlatform.windows || 
+        defaultTargetPlatform == TargetPlatform.macOS || 
+        defaultTargetPlatform == TargetPlatform.linux) return true;
 
     // Default for large screens on native mobile OS (e.g. iPad native app)
     return MediaQuery.of(context).size.width > AppConstants.breakpointMobile;

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 // import 'package:http/http.dart' as http;
 import 'functionality/theme/theme.dart';
@@ -13,28 +12,29 @@ import 'package:webview_win_floating/webview.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter/foundation.dart';
 
-final localhostServer = InAppLocalhostServer(port: 8080);
+InAppLocalhostServer? localhostServer;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (!kIsWeb && Platform.isWindows) {
+
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    localhostServer = InAppLocalhostServer(port: 8080);
     try {
-      if (!await localhostServer.isRunning()) {
-        await localhostServer.start();
+      if (!await localhostServer!.isRunning()) {
+        await localhostServer!.start();
         debugPrint("InAppLocalhostServer started on port 8080");
       }
     } catch (e) {
       debugPrint("Error starting InAppLocalhostServer: $e");
     }
   }
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   final syncService = SyncService();
   await syncService.init();
 
-  if (Platform.isWindows) {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
     WindowsWebViewPlatform.registerWith();
   }
 

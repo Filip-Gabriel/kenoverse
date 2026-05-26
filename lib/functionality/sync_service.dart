@@ -29,14 +29,14 @@ class SyncService {
 
     // Open the local storage box.
     await Hive.openBox<Song>(songBoxName);
-
-    // Start the reactive sync process.
-    _startSyncListener();
   }
 
   /// Sets up a real-time listener on the Firestore 'songs' collection.
   /// This listener updates the local Hive box incrementally.
-  void _startSyncListener() {
+  void startSync() {
+    // Prevent multiple subscriptions
+    if (_firestoreSubscription != null) return;
+
     _firestoreSubscription = _firestore.songsCollection.snapshots().listen((snapshot) async {
       final box = Hive.box<Song>(songBoxName);
 
@@ -97,7 +97,14 @@ class SyncService {
   }
 
   /// Stops listening to Firebase updates.
-  void dispose() {
+  void stopSync() {
     _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
+    debugPrint('SyncService: Listener stopped.');
+  }
+
+  /// Stops listening to Firebase updates permanently.
+  void dispose() {
+    stopSync();
   }
 }
