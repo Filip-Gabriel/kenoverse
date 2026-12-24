@@ -1,6 +1,7 @@
 // Displays the contents of a specific user playlist.
 // Allows for song removal and playlist deletion.
 import 'package:flutter/material.dart';
+import 'package:kenoverse/widgets/admin_builder.dart';
 import 'package:kenoverse/functionality/playlist_model.dart';
 import 'package:kenoverse/functionality/lyrics.dart';
 import 'package:kenoverse/functionality/firestore_service.dart';
@@ -49,11 +50,14 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       appBar: AppBar(
         title: Text(widget.playlist.name),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete Playlist',
-            onPressed: _confirmDelete,
-          ),
+          AdminBuilder(builder: (isAdmin) {
+            if (!isAdmin) return const SizedBox.shrink();
+            return IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Delete Playlist',
+              onPressed: _confirmDelete,
+            );
+          }),
         ],
       ),
       body: FutureBuilder<List<Song>>(

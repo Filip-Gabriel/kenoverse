@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  bitsdojo_window_windows
   cloud_firestore
   connectivity_plus
   file_selector_windows
@@ -10,8 +11,10 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   flutter_inappwebview_windows
   fullscreen_window
+  screen_retriever_windows
   url_launcher_windows
   webview_win_floating
+  window_manager
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

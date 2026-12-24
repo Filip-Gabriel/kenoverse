@@ -15,24 +15,8 @@ class AuthCheck extends StatelessWidget {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (snapshot.hasData) {
-          // Start syncing when user is logged in
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            context.read<SyncService>().startSync();
-          });
-          return const MainScreen();
-        }
-        
-        // Stop syncing when user is logged out
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          context.read<SyncService>().stopSync();
-        });
-        return const LoginScreen();
+        // Always return MainScreen (Guest Mode by default)
+        return const MainScreen();
       },
     );
   }

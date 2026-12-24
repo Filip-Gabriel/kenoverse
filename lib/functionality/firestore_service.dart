@@ -82,6 +82,16 @@ class FirestoreService {
     return usersCollection.doc(uid).snapshots();
   }
 
+  /// Checks if the user is an admin.
+  Future<bool> isAdmin(String uid) async {
+    DocumentSnapshot doc = await usersCollection.doc(uid).get();
+    if (doc.exists) {
+      final data = doc.data() as Map<String, dynamic>;
+      return data['role'] == 'admin';
+    }
+    return false;
+  }
+
   // ===========================================================================
   // SONG METHODS
   // ===========================================================================
@@ -167,10 +177,11 @@ class FirestoreService {
     
     // Fetch all songs for local filtering (most reliable for partial matches across all fields)
     QuerySnapshot snapshot = await songsCollection.get();
-
-    return snapshot.docs.map((doc) {
+    List<Song> allSongs = snapshot.docs.map((doc) {
       return Song.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
-    }).where((song) {
+    }).toList();
+
+    List<Song> results = allSongs.where((song) {
       final titleMatch = song.songTitle.toLowerCase().contains(q);
       final albumMatch = song.songAlbums.any((a) => a.toLowerCase().contains(q));
       final lyricMatch = (song.songLyrics ?? '').toLowerCase().contains(q);
@@ -187,6 +198,17 @@ class FirestoreService {
 
       return titleMatch || albumMatch || lyricMatch || contributorMatch;
     }).toList();
+
+    // Sort: prioritize titles
+    results.sort((a, b) {
+      bool aTitleMatch = a.songTitle.toLowerCase().contains(q);
+      bool bTitleMatch = b.songTitle.toLowerCase().contains(q);
+      if (aTitleMatch && !bTitleMatch) return -1;
+      if (!aTitleMatch && bTitleMatch) return 1;
+      return 0;
+    });
+
+    return results;
   }
 
   // ===========================================================================

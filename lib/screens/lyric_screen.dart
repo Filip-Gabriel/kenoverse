@@ -2,6 +2,7 @@
 // Displays song details, credits, and lyrics with support for multiple languages.
 // Features a Karaoke mode with synchronized lyric scrolling and an integrated YouTube player.
 import 'package:flutter/material.dart';
+import 'package:kenoverse/widgets/admin_builder.dart';
 import 'package:kenoverse/functionality/lyrics.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:kenoverse/functionality/theme/theme_extensions.dart';
@@ -548,7 +549,7 @@ class _LyricScreenState extends State<LyricScreen> {
                   onPlaySynced: isKaraokeMode ? _startSyncedPlayback : null,
                   isPlaying: _isPlaying,
                 ),
-                if (_isOnline && activeYoutubeUrl != null) ...[
+                if (_isOnline && currentSong.songYoutubeUrl != null && currentSong.songYoutubeUrl!.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.all(20.0),
                     child: Column(
@@ -577,11 +578,14 @@ class _LyricScreenState extends State<LyricScreen> {
                           ),
                         ),
                         context.gapMD,
-                        _buildMVLinkTiles(context, currentSong),
                       ],
                     ),
                   ),
                 ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
+                  child: _buildMVLinkTiles(context, currentSong),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: SongCreditsSection(song: currentSong),
@@ -625,16 +629,28 @@ class _LyricScreenState extends State<LyricScreen> {
                   },
                 ),
               IconButton(icon: const Icon(Icons.playlist_add), tooltip: 'Add to Playlist', onPressed: _showAddToPlaylistDialog),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline),
-                tooltip: 'Add Version',
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => AddVersionScreen(song: currentSong))),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => NewSong(existingSong: currentSong))),
-              ),
-              IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Delete Song', color: context.colorScheme.error, onPressed: _showDeleteConfirmationDialog),
+              AdminBuilder(builder: (isAdmin) {
+                if (!isAdmin) return const SizedBox.shrink();
+                return Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline),
+                      tooltip: 'Add Version',
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => AddVersionScreen(song: currentSong))),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => NewSong(existingSong: currentSong))),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Delete Song',
+                      color: context.colorScheme.error,
+                      onPressed: _showDeleteConfirmationDialog,
+                    ),
+                  ],
+                );
+              }),
             ],
           ),
         ],
@@ -689,7 +705,7 @@ class _LyricScreenState extends State<LyricScreen> {
         ] else
           Text(Song.stripTimestamps(currentLyrics), style: const TextStyle(fontSize: 16, height: 1.8)),
         
-        if (_isOnline && MediaQuery.of(context).size.width <= AppConstants.breakpointMobile) ...[
+        if (_isOnline && MediaQuery.of(context).size.width <= AppConstants.breakpointMobile && currentSong.songYoutubeUrl != null && currentSong.songYoutubeUrl!.isNotEmpty) ...[
           if (activeYoutubeUrl != null) ...[
             context.gapXL,
             Row(
@@ -720,9 +736,14 @@ class _LyricScreenState extends State<LyricScreen> {
   }
 
   Widget _buildMVLinkTiles(BuildContext context, Song song) {
+    final hasYoutube = song.songYoutubeUrl != null && song.songYoutubeUrl!.isNotEmpty;
+    final hasSpotify = song.songSpotifyUrl != null && song.songSpotifyUrl!.isNotEmpty;
+
+    if (!hasYoutube && !hasSpotify) return const SizedBox.shrink();
+
     return Column(
       children: [
-        if (song.songYoutubeUrl != null)
+        if (hasYoutube)
           ListTile(
             leading: const Icon(Icons.play_circle_filled, color: Colors.red),
             title: const Text('Open YouTube'),
@@ -731,8 +752,8 @@ class _LyricScreenState extends State<LyricScreen> {
             shape: RoundedRectangleBorder(borderRadius: context.radiusMD),
             tileColor: context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
           ),
-        if (song.songSpotifyUrl != null) ...[
-          context.gapSM,
+        if (hasYoutube && hasSpotify) context.gapSM,
+        if (hasSpotify)
           ListTile(
             leading: const Icon(Icons.library_music, color: Colors.green),
             title: const Text('Add to Spotify'),
@@ -741,7 +762,6 @@ class _LyricScreenState extends State<LyricScreen> {
             shape: RoundedRectangleBorder(borderRadius: context.radiusMD),
             tileColor: context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
           ),
-        ],
       ],
     );
   }

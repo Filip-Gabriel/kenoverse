@@ -7,6 +7,7 @@ import 'package:kenoverse/functionality/theme/theme_extensions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'package:kenoverse/widgets/admin_builder.dart';
 import 'package:kenoverse/functionality/lyrics.dart';
 import 'package:kenoverse/screens/lyric_screen.dart';
 
@@ -68,9 +69,11 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
           appBar: AppBar(
             title: Text(artist.name),
             actions: [
-              if (canEdit)
-                IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => _showEditDialog(artist))
-              else if (artist.claimedBy == null && currentUser != null)
+              AdminBuilder(builder: (isAdmin) {
+                if (!isAdmin && !canEdit) return const SizedBox.shrink();
+                return IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => _showEditDialog(artist));
+              }),
+              if (artist.claimedBy == null && currentUser != null)
                 TextButton(onPressed: () => _claimProfile(artist), child: const Text('Claim Profile')),
             ],
           ),

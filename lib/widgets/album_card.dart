@@ -13,7 +13,6 @@ class AlbumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String title = song.title();
-    Image thumbnail = song.thumbnail() ?? Song.defaultThumbnail;
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -60,7 +59,9 @@ class AlbumCard extends StatelessWidget {
               ),
               child: Hero(
                 tag: 'song-art-${song.id}',
-                child: Image(image: thumbnail.image, fit: BoxFit.cover),
+                child: song.songThumbnailUrl != null && song.songThumbnailUrl!.isNotEmpty
+                    ? Image.network(song.songThumbnailUrl!, fit: BoxFit.cover)
+                    : Song.defaultThumbnail,
               ),
             ),
             const SizedBox(height: 1),

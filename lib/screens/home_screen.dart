@@ -82,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
               else
                 HomeWelcomeHeader(
                   greeting: _getGreeting(),
-                  name: 'Keno',
+                  name: 'Nekovert',
                   profileAvatar: _buildProfileAvatar(context),
                 ),
 
@@ -147,25 +147,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     context.gapLG,
                     
                     // --- 3b. Recently Accessed Section ---
-                    Padding(
-                      padding: context.paddingHorizontal(AppConstants.spacingLG),
-                      child: Text(
-                        'Recently Accessed',
-                        style: context.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    if (FirebaseAuth.instance.currentUser != null) ...[
+                      Padding(
+                        padding: context.paddingHorizontal(AppConstants.spacingLG),
+                        child: Text(
+                          'Recently Accessed',
+                          style: context.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
-                    ),
-                    context.gapSM,
-                    StreamBuilder<QuerySnapshot>(
-                      stream: FirestoreService().getHistoryStream(FirebaseAuth.instance.currentUser?.uid ?? ''),
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const SizedBox();
-                        }
-                        return RecentlyAccessedList(historyDocs: snapshot.data!.docs);
-                      },
-                    ),
-                    
-                    context.gapLG,
+                      context.gapSM,
+                      StreamBuilder<QuerySnapshot>(
+                        stream: FirestoreService().getHistoryStream(FirebaseAuth.instance.currentUser!.uid),
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                            return const SizedBox();
+                          }
+                          return RecentlyAccessedList(historyDocs: snapshot.data!.docs);
+                        },
+                      ),
+                      context.gapLG,
+                    ],
                     
                     // --- 3c. Recent Releases Section ---
                     Padding(

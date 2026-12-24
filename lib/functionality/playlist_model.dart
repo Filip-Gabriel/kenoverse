@@ -12,7 +12,7 @@ class Playlist {
 
   Playlist({
     required this.id,
-    required this.userId,
+    this.userId = 'guest',
     required this.name,
     this.description,
     this.songIds = const [],

@@ -97,34 +97,15 @@ class LyricHeader extends StatelessWidget {
                   ],
 
                   context.gapMD,
-                  Row(
-                    children: [
-                      if (onPlaySynced != null)
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: onPlaySynced,
-                            icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-                            label: Text(isPlaying ? 'Pause' : (syncedPlayLabel ?? 'Play with MV')),
-                          ),
-                        )
-                      else ...[
-                        if (song.songYoutubeUrl != null)
-                          IconButton.filledTonal(
-                            onPressed: () => onLaunchUrl(song.songYoutubeUrl),
-                            icon: const Icon(Icons.play_circle_fill),
-                            tooltip: 'YouTube',
-                          ),
-                        if (song.songSpotifyUrl != null) ...[
-                          context.gapSM,
-                          IconButton.filledTonal(
-                            onPressed: () => onLaunchUrl(song.songSpotifyUrl),
-                            icon: const Icon(Icons.library_music),
-                            tooltip: 'Spotify',
-                          ),
-                        ],
-                      ],
-                    ],
-                  ),
+                  if (onPlaySynced != null)
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: onPlaySynced,
+                        icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
+                        label: Text(isPlaying ? 'Pause' : (syncedPlayLabel ?? 'Play with MV')),
+                      ),
+                    ),
                 ],
               ),
             ),

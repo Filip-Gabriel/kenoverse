@@ -11,6 +11,7 @@ import 'package:kenoverse/screens/artworks_screen.dart';
 import 'package:kenoverse/screens/home_screen.dart';
 import 'package:kenoverse/screens/new_song_screen.dart';
 import 'package:kenoverse/screens/playlist_screen.dart';
+import 'package:kenoverse/widgets/admin_builder.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -28,6 +29,22 @@ class _MainScreenState extends State<MainScreen> {
     const ArtworksScreen(),
     const NewSong(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Wrap sensitive screen
+    _screens[3] = _buildAdminProtectedScreen(const NewSong());
+  }
+
+  Widget _buildAdminProtectedScreen(Widget screen) {
+    return AdminBuilder(builder: (isAdmin) {
+      if (!isAdmin) {
+        return const Scaffold(body: Center(child: Text('Admin access required')));
+      }
+      return screen;
+    });
+  }
 
   bool _shouldShowPCUI(BuildContext context) {
     // 1. If the screen is narrow (mobile or small window), always show mobile UI
@@ -101,38 +118,40 @@ class _MainScreenState extends State<MainScreen> {
               ],
             ),
           Expanded(
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: _screens,
-            ),
+            child: AdminBuilder(builder: (isAdmin) {
+              int currentIndex = _selectedIndex;
+              if (_selectedIndex == 3 && !isAdmin) {
+                currentIndex = 0;
+              }
+              return IndexedStack(
+                index: currentIndex,
+                children: _screens.map((screen) => screen).toList(),
+              );
+            }),
           ),
         ],
       ),
       bottomNavigationBar: isPC
           ? null
-          : BottomNavigationBar(
-              currentIndex: _selectedIndex,
-              onTap: _onItemTapped,
-              type: BottomNavigationBarType.fixed,
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.home),
-                  label: 'Home',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.playlist_play),
-                  label: 'Playlists',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.image_outlined),
-                  label: 'Gallery',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.add),
-                  label: 'Upload',
-                ),
-              ],
-            ),
+          : AdminBuilder(builder: (isAdmin) {
+              final items = [
+                const BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+                const BottomNavigationBarItem(icon: Icon(Icons.playlist_play), label: 'Playlists'),
+                const BottomNavigationBarItem(icon: Icon(Icons.image_outlined), label: 'Gallery'),
+              ];
+              if (isAdmin) {
+                items.add(const BottomNavigationBarItem(icon: Icon(Icons.add), label: 'Upload'));
+              }
+              return BottomNavigationBar(
+                currentIndex: _selectedIndex,
+                onTap: (index) {
+                  if (index == 3 && !isAdmin) return;
+                  _onItemTapped(index);
+                },
+                type: BottomNavigationBarType.fixed,
+                items: items,
+              );
+            }),
       floatingActionButton: !isPC && _selectedIndex != 3 // Don't show search FAB on Upload tab if redundant
           ? FloatingActionButton(
               onPressed: () => KenoSearchBar.open(context),

@@ -137,12 +137,19 @@ class _RecentlyAccessedItem extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: context.radiusMD,
-              child: Image(
-                image: song.thumbnail()!.image,
-                height: 80,
-                width: 80,
-                fit: BoxFit.cover,
-              ),
+              child: (song.songThumbnailUrl != null && song.songThumbnailUrl!.isNotEmpty)
+                  ? Image.network(
+                      song.songThumbnailUrl!,
+                      height: 80,
+                      width: 80,
+                      fit: BoxFit.cover,
+                    )
+                  : Image(
+                      image: Song.defaultThumbnail.image,
+                      height: 80,
+                      width: 80,
+                      fit: BoxFit.cover,
+                    ),
             ),
             context.gapXS,
             Text(
@@ -190,12 +197,19 @@ class RecentReleaseTile extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: context.radiusMD,
-                child: Image(
-                  image: song.thumbnail()!.image,
-                  height: 56,
-                  width: 56,
-                  fit: BoxFit.cover,
-                ),
+                child: (song.songThumbnailUrl != null && song.songThumbnailUrl!.isNotEmpty)
+                    ? Image.network(
+                        song.songThumbnailUrl!,
+                        height: 56,
+                        width: 56,
+                        fit: BoxFit.cover,
+                      )
+                    : Image(
+                        image: Song.defaultThumbnail.image,
+                        height: 56,
+                        width: 56,
+                        fit: BoxFit.cover,
+                      ),
               ),
               context.gapMD,
               Expanded(

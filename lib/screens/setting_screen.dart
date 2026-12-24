@@ -236,7 +236,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           ),
           context.gapMD,
           Text(
-            user == null ? 'Not logged in' : (_username.isNotEmpty ? _username : 'User'),
+            user == null ? 'Nekovert' : (_username.isNotEmpty ? _username : 'User'),
             style: context.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.bold,
               fontSize: 20,
